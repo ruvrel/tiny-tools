@@ -32,8 +32,9 @@ jobs:
             [ "$draft" = true ] || { echo "$TAG is published already" >&2; exit 1; }
             gh api -X DELETE "repos/$GH_REPO/releases/$id"
           done < old
+          sed "s/@TAG@/$TAG/g; s/@VERSION@/${TAG#v}/g" ci/notes.md > notes
           gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$TAG" \
-            --notes-file ci/notes.md dist/*
+            --notes-file notes dist/*
           [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]
   # Nothing is checked out here: tests and programs come out of the draft.
   try:
