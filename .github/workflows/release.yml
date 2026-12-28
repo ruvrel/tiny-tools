@@ -1,20 +1,45 @@
 # Makes a draft release, downloads it again and tries the files that came back.
-# It never publishes: only the owner does that, by hand. Start it on main, because
-# publishing puts the tag on the commit that it ran on.
+# It never publishes: only the owner does that, by hand. It starts by itself when
+# VERSION in the Makefile changes on main. A version that is published is left alone.
+# Only on main, because publishing puts the tag on the commit that it ran on.
 name: release
-on: workflow_dispatch
-# "write" to make the draft, and because nobody else can see one to download it.
+on:
+  push:
+    branches: [main]
+    paths: [Makefile, .github/workflows/release.yml]
+  workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: release
 env:
-  TAG: v0.1.0
   GH_REPO: ${{ github.repository }}
 jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.look.outputs.tag }}
+      new: ${{ steps.look.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Is this version published already?
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh ci/version.sh >> "$GITHUB_OUTPUT"
   draft:
+    needs: version
+    if: needs.version.outputs.new == 'yes'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,7 +63,7 @@ jobs:
           [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]
   # Nothing is checked out here: tests and programs come out of the draft.
   try:
-    needs: draft
+    needs: [version, draft]
     name: try ${{ matrix.arch }} on ${{ matrix.image }}
     strategy:
       fail-fast: false
@@ -53,7 +78,10 @@ jobs:
           - { image: "kernel 7.4 in QEMU", arch: x86_64, runner: ubuntu-24.04 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
+    permissions:
+      contents: write # nobody else can see a draft
     env:
+      TAG: ${{ needs.version.outputs.tag }}
       ARCH: ${{ matrix.arch }}
       IMAGE: ${{ matrix.image }}
     steps:

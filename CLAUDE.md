@@ -33,6 +33,11 @@ Look for an existing tool with the same job or name first (web, GitHub, Debian,
 Fedora, Arch, Alpine). Then test, tool, all tests, man page, README part and
 PROGRESS.md.
 
+## A new version
+Change VERSION in the Makefile and the version in the install part of README.md in one
+commit on main. The draft makes itself. When every job is green, give Ruvrel the link:
+only Ruvrel presses "Publish release".
+
 ## Tests
 - Make the real fault; the tool must name the exact cause and PID.
 - Healthy case, ordinary user, process that ends midway, missing PID, wrong

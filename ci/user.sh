@@ -11,6 +11,7 @@ cd "$(dirname "$0")/.."
 useradd -m -s /bin/bash tester
 echo 'tester ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/tester
 home=/home/tester
+version=$(sed -n 's/^VERSION = //p' Makefile)
 section() { sed -n "/^## $1\$/,/^## /{s/^    //p}" README.md; }
 
 if [ "$1" = source ]; then
@@ -20,8 +21,9 @@ if [ "$1" = source ]; then
 else
 	cp -R "$files" "$home/files"
 	section "Install the ready-made programs" | sed "s/x86_64/$3/g" > "$home/steps"
-	fake='curl() {
-		case $2 in https://github.com/ruvrel/tiny-tools/releases/download/v0.1.0/*) ;; *) return 1 ;; esac
+	fake="version=$version"'
+	curl() {
+		case $2 in https://github.com/ruvrel/tiny-tools/releases/download/v$version/*) ;; *) return 1 ;; esac
 		cp ~/files/"${2##*/}" .
 	}'
 fi

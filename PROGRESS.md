@@ -1,7 +1,8 @@
 # Progress
 
-All ten tools are done. .github/workflows/release.yml, started by hand on main, makes a
-draft release, downloads it again and tries the files. It never publishes.
+All ten tools are done. When VERSION in the Makefile changes on main,
+.github/workflows/release.yml makes a draft release, downloads it again and tries the
+files. It never publishes.
 
 ## Decisions
 - GNU make, because the Makefile finds the tools by itself in src/.
