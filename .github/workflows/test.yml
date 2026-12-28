@@ -71,4 +71,4 @@ jobs:
           persist-credentials: false
       - run: git ls-files '*.sh' | xargs shellcheck -x -P tests
       - name: ASCII only
-        run: "! git grep -nP '[^\\x00-\\x7F]'"
+        run: "! git grep -InP '[^\\x00-\\x7F]'"
