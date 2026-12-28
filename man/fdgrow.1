@@ -1,0 +1,46 @@
+.TH FDGROW 1 "" "tiny" "User Commands"
+.SH NAME
+fdgrow \- show which open files of a process became more
+.SH SYNOPSIS
+.B fdgrow
+.I PID SECONDS
+.br
+.B fdgrow
+.BR \-\-help | \-\-version
+.SH DESCRIPTION
+When a program fails with "Too many open files",
+.B fdgrow
+shows which ones. It reads the open files of the process, waits
+.I SECONDS
+seconds, reads them again and prints what became more, largest growth first.
+.PP
+Files are counted by path. Sockets, pipes and other descriptors without a path
+are counted by kind, such as socket, pipe, eventfd or eventpoll.
+At most 20 lines are printed; a last line says how many are missing.
+.SH EXIT STATUS
+.TP
+.B 0
+Nothing grew.
+.TP
+.B 1
+Something grew. This can be normal: a busy server opens more files.
+.TP
+.B 2
+Wrong usage, no such process, it ended meanwhile, or no permission.
+.SH LIMITS
+.IP \(bu 2
+It sees only the two moments. What was opened and closed between them is not
+seen.
+.IP \(bu 2
+Reading takes a moment, so in a busy process the counts can be off by a few.
+.IP \(bu 2
+Sockets are not told apart by address; see
+.BR ss (8).
+.IP \(bu 2
+Threads that have a file table of their own are not read.
+.IP \(bu 2
+A process of another user needs root.
+.SH SEE ALSO
+.BR lsfd (1),
+.BR lsof (8),
+.BR proc_pid_fd (5)

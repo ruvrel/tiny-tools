@@ -1,0 +1,66 @@
+.TH WONTRUN 1 "" "tiny" "User Commands"
+.SH NAME
+wontrun \- say why a file will not run
+.SH SYNOPSIS
+.B wontrun
+.I FILE
+.br
+.B wontrun
+.BR \-\-help | \-\-version
+.SH DESCRIPTION
+The file is there, but the shell says "not found", "Permission denied" or
+"Exec format error".
+.B wontrun
+follows the steps that
+.BR execve (2)
+takes in the kernel, stops at the first one that would fail, and prints one
+line with the reason and one line with a fix. It starts nothing and changes
+nothing.
+.PP
+It finds: a missing file or a link to one, something that is not a regular
+file, a missing execute permission, a file system mounted with noexec, Windows
+line ends or a byte order mark in line 1, a missing or broken interpreter (also
+behind
+.BR "/usr/bin/env" ),
+a program for another CPU, a missing loader (a glibc program on a musl system
+and the reverse), a file that was cut off, an object file or shared library,
+and formats handled by binfmt_misc.
+.SH EXIT STATUS
+.TP
+.B 0
+Nothing wrong found.
+.TP
+.B 1
+A problem was found.
+.TP
+.B 2
+Wrong usage, or
+.B wontrun
+may not read what it needs.
+.SH EXAMPLE
+.EX
+$ wontrun ./install.sh
+\&./install.sh: has Windows line ends, so line 1 asks for a program whose name ends in CR
+fix: sed \-i 's/\er$//' ./install.sh
+.EE
+.SH LIMITS
+.IP \(bu 2
+It does not check shared libraries; use
+.BR ldd (1).
+.IP \(bu 2
+For
+.B env
+it uses the PATH that
+.B wontrun
+itself has. A service or cron job may have another one. Options of
+.B env
+other than \-S are not followed, and it says so.
+.IP \(bu 2
+It cannot see refusals by SELinux, AppArmor, seccomp or a similar policy, or
+that the file is open for writing ("Text file busy").
+.IP \(bu 2
+It cannot see if the kernel supports 32-bit programs, and says so.
+.SH SEE ALSO
+.BR execve (2),
+.BR ldd (1),
+.BR file (1)

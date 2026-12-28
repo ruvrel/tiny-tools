@@ -1,0 +1,55 @@
+.TH UNDERMOUNT 1 "" "tiny" "User Commands"
+.SH NAME
+undermount \- show how much is hidden under a mount
+.SH SYNOPSIS
+.B undermount
+.I MOUNTPOINT
+.br
+.B undermount
+.BR \-\-help | \-\-version
+.SH DESCRIPTION
+Files that were written to a directory before a file system was mounted on it
+still use space, but
+.BR ls (1)
+and
+.BR du (1)
+cannot see them.
+.B undermount
+prints their number and size without unmounting anything.
+.PP
+It asks the kernel for a private copy of the mount below, without the mounts on
+it, and reads the directory there. The copy is attached nowhere and is gone when
+the program ends.
+.PP
+The size is the space used on the disk. A file with several names is counted
+once. Symbolic links are counted but not followed. Access times are not changed.
+.SH EXIT STATUS
+.TP
+.B 0
+Nothing is hidden.
+.TP
+.B 1
+Something is hidden.
+.TP
+.B 2
+Wrong usage, not a mount point, no permission, an old kernel, or a part could
+not be read.
+.SH LIMITS
+.IP \(bu 2
+Needs root (CAP_SYS_ADMIN) and Linux 5.2 or newer.
+.IP \(bu 2
+If several mounts are stacked on one directory, only the directory under all of
+them is examined. A note says so.
+.IP \(bu 2
+It cannot look under an unbindable mount.
+.IP \(bu 2
+In a container it sees only the mounts of the container.
+.SH NOTES
+To see the files themselves, bind the mount below to another directory with
+.BR "mount \-\-bind" ,
+for example / to /mnt, and look there.
+.SH SEE ALSO
+.BR df (1),
+.BR du (1),
+.BR findmnt (8),
+.BR open_tree (2)

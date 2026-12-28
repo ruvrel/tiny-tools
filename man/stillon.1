@@ -1,0 +1,56 @@
+.TH STILLON 1 "" "tiny" "User Commands"
+.SH NAME
+stillon \- show where a disk is still mounted, in any mount namespace
+.SH SYNOPSIS
+.B stillon
+.I DEVICE
+.br
+.B stillon
+.BR \-\-help | \-\-version
+.SH DESCRIPTION
+.BR umount (8)
+worked, but the device is still busy. A container or a service has a mount
+namespace of its own and can still have it mounted there.
+.B stillon
+looks once into every mount namespace that a thread is in and prints each place
+where
+.I DEVICE
+is mounted, with the namespace and one process that sees it.
+.PP
+Partitions of
+.I DEVICE
+count too, and so does a btrfs that
+.I DEVICE
+is a part of. If LVM, encryption or RAID uses
+.IR DEVICE ,
+a note names the device to ask for next.
+.SH EXIT STATUS
+.TP
+.B 0
+It is mounted nowhere.
+.TP
+.B 1
+It is mounted.
+.TP
+.B 2
+Wrong usage, not a block device, or nothing was found but not everything could be
+seen: some processes could not be read, or this is a container.
+.SH LIMITS
+.IP \(bu 2
+Needs root to see the processes of all users.
+.IP \(bu 2
+A mount namespace without any process, held only by an open file or a bind
+mount, is not seen.
+.IP \(bu 2
+Use as swap, or by a program that opened the device itself, is not a mount:
+see
+.BR swapon (8)
+and
+.BR fuser (1).
+.IP \(bu 2
+In a container it sees only the processes of the container, and says so.
+.SH SEE ALSO
+.BR findmnt (8),
+.BR lsns (8),
+.BR nsenter (1),
+.BR umount (8)

@@ -1,0 +1,117 @@
+# Makes a draft release, downloads it again and tries the files that came back.
+# It never publishes: only the owner does that, by hand. Start it on main, because
+# publishing puts the tag on the commit that it ran on.
+name: release
+on: workflow_dispatch
+# "write" to make the draft, and because nobody else can see one to download it.
+permissions:
+  contents: write
+concurrency:
+  group: release
+env:
+  TAG: v0.1.0
+  GH_REPO: ${{ github.repository }}
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-aarch64-linux-gnu
+      - run: sh ci/release.sh dist
+      - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A draft from an earlier run is replaced, a published release never.
+          gh api "repos/$GH_REPO/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$TAG\") | \"\(.id) \(.draft)\"" > old
+          while read -r id draft; do
+            [ "$draft" = true ] || { echo "$TAG is published already" >&2; exit 1; }
+            gh api -X DELETE "repos/$GH_REPO/releases/$id"
+          done < old
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$TAG" \
+            --notes-file ci/notes.md dist/*
+          [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ]
+  # Nothing is checked out here: tests and programs come out of the draft.
+  try:
+    needs: draft
+    name: try ${{ matrix.arch }} on ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "Ubuntu 24.04", arch: x86_64, runner: ubuntu-24.04 }
+          - { image: "Ubuntu 24.04", arch: arm64, runner: ubuntu-24.04-arm }
+          - { image: "debian:13", arch: x86_64, runner: ubuntu-24.04 }
+          - { image: "fedora:latest", arch: x86_64, runner: ubuntu-24.04 }
+          - { image: "fedora:39", arch: x86_64, runner: ubuntu-24.04 } # glibc 2.38
+          - { image: "debian:13", arch: arm64, runner: ubuntu-24.04-arm }
+          - { image: "kernel 7.4 in QEMU", arch: x86_64, runner: ubuntu-24.04 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    env:
+      ARCH: ${{ matrix.arch }}
+      IMAGE: ${{ matrix.image }}
+    steps:
+      - name: Download the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$TAG" --dir files
+      - name: Check the sums
+        working-directory: files
+        run: |
+          ls -l; cat SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+          # Every file has a sum, and no file is missing.
+          n=tiny-${TAG#v}
+          printf '%s\n' "$n-arm64.tar.gz" "$n-x86_64.tar.gz" "$n.tar.gz" > ../want
+          sed 's/^[0-9a-f]* .//' SHA256SUMS | LC_ALL=C sort | diff ../want -
+          { echo SHA256SUMS; cat ../want; } | LC_ALL=C sort > ../all
+          find . -type f -printf '%f\n' | LC_ALL=C sort | diff ../all -
+      - name: Unpack
+        run: |
+          mkdir tiny tiny/release
+          tar -xzf "files/tiny-${TAG#v}.tar.gz" -C tiny --strip-components=1
+          tar -xzf "files/tiny-${TAG#v}-$ARCH.tar.gz" -C tiny/release --strip-components=1
+          cd tiny/release/bin
+          ls -l; file ./*; sha256sum ./*
+          # shellcheck disable=SC2035
+          echo * > ../tools
+          [ "$(wc -w < ../tools)" -eq 10 ]
+          for t in $(cat ../tools); do [ "$("./$t" --version)" = "$t ${TAG#v}" ]; done
+      # What README.md tells people to type, with the files of the draft.
+      - name: Install them as README.md says
+        if: startsWith(matrix.image, 'Ubuntu')
+        run: sudo sh tiny/ci/user.sh release files "$ARCH"
+      # Not in a container: there nsheld may not see all namespaces.
+      - name: Run them on this machine
+        if: startsWith(matrix.image, 'Ubuntu')
+        run: |
+          cd tiny
+          uname -srm
+          sudo sh ci/setup.sh
+          # shellcheck disable=SC2046
+          sudo sh tests/run.sh release/bin $(cat release/tools) readme
+      - name: Run them in a container
+        if: contains(matrix.image, ':')
+        run: |
+          cat > try.sh <<'X'
+          set -e
+          sh ci/setup.sh
+          if command -v apt-get; then apt-get install -y -qq python3; else dnf install -y -q python3; fi > /dev/null
+          uname -srm
+          # shellcheck disable=SC2046
+          sh tests/run.sh release/bin $(cat release/tools) readme
+          X
+          docker run --rm --privileged -v "$PWD/tiny:/tiny" -v "$PWD/try.sh:/try.sh:ro" \
+            -w /tiny "$IMAGE" sh /try.sh
+      - name: Run them on a new kernel
+        if: contains(matrix.image, 'QEMU')
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 cpio btrfs-progs
+          cd tiny
+          # shellcheck disable=SC2046
+          sudo sh ci/vm.sh release/bin $(cat release/tools) readme

@@ -1,0 +1,70 @@
+.TH WAITSFOR 1 "" "tiny" "User Commands"
+.SH NAME
+waitsfor \- show which processes a stuck program waits for
+.SH SYNOPSIS
+.B waitsfor
+.I PID
+.br
+.B waitsfor
+.BR \-\-help | \-\-version
+.SH DESCRIPTION
+.B waitsfor
+reads the system call in which each thread of the process sleeps, finds the
+processes that can end this wait, looks at those in the same way, and prints
+the result as a tree.
+.PP
+It follows
+.IP \(bu 2
+reading from an empty pipe or FIFO: the processes that hold a write end;
+.IP \(bu 2
+writing to a full pipe or FIFO: the processes that hold a read end;
+.IP \(bu 2
+waiting for a child
+.RB ( wait4 ", " waitid ):
+the children that fit;
+.IP \(bu 2
+a file lock
+.RB ( flock ", " fcntl ,
+also open file description locks): the processes that hold it.
+.PP
+Any other call is printed by name, with a note that it cannot be followed.
+Threads that wait for the same thing are printed as one line.
+.PP
+.B DEADLOCK
+is printed only if none of the processes named can go on without another one of
+them, and none of them ran while
+.B waitsfor
+looked. If a process that cannot be followed could still end the wait, it is
+not called a deadlock.
+.SH EXIT STATUS
+.TP
+.B 0
+No deadlock found.
+.TP
+.B 1
+Deadlock.
+.TP
+.B 2
+Wrong usage, no such process, no permission, or a kernel without
+.IR /proc/PID/syscall .
+Also if it looks like a deadlock, but a process that could not be read may hold
+the same pipe or lock.
+.SH LIMITS
+.IP \(bu 2
+Most systems need root for this. An ordinary user can at best see their own
+processes, and not even those where Yama restricts ptrace, as on Ubuntu.
+.IP \(bu 2
+In a container it cannot see that a process outside holds the same pipe or lock.
+.IP \(bu 2
+Futexes (locks between threads), poll, select, epoll, sockets and splice (used
+by newer versions of cat) are not followed.
+.IP \(bu 2
+A signal or timer can also end a wait. A pipe end can also be held by a message
+on its way through a socket. Neither can be seen.
+.IP \(bu 2
+32-bit programs on a 64-bit kernel are not followed.
+.SH SEE ALSO
+.BR fuser (1),
+.BR strace (1),
+.BR proc_pid_syscall (5),
+.BR proc_locks (5)

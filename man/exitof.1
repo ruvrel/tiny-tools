@@ -1,0 +1,61 @@
+.TH EXITOF 1 "" "tiny" "User Commands"
+.SH NAME
+exitof \- tell how a process ended that is not your child
+.SH SYNOPSIS
+.B exitof
+.I PID
+.br
+.B exitof
+.BR \-\-help | \-\-version
+.SH DESCRIPTION
+A shell can
+.B wait
+only for its own children.
+.B exitof
+waits until any process
+.I PID
+ends and prints its exit code or the signal that ended it.
+.PP
+The process must still run when
+.B exitof
+starts. Before it waits,
+.B exitof
+tries on a child of its own whether the kernel can tell, so an old kernel is
+reported at once and not after hours.
+.PP
+The kernel tells how a process ended only after its parent has collected it. If
+that takes longer,
+.B exitof
+says so on standard error and goes on waiting.
+.SH EXIT STATUS
+.TP
+.B 125
+.B exitof
+itself failed: wrong usage, no such process, or an old kernel.
+.TP
+.B 128 + N
+The process was ended by signal N.
+.TP
+.I other
+The exit code of the process.
+.PP
+A process can also exit with 125 or more by itself. The printed line tells the
+difference.
+.SH EXAMPLE
+.EX
+$ exitof 5659
+5659 sh: signal 9 (KILL)
+.EE
+.SH LIMITS
+.IP \(bu 2
+Needs Linux 6.15 or newer.
+.IP \(bu 2
+It cannot tell about a process that ended earlier.
+.IP \(bu 2
+If the parent never collects the process,
+.B exitof
+waits until the parent ends.
+.SH SEE ALSO
+.BR pidfd_open (2),
+.BR wait (2),
+.BR waitpid (1)

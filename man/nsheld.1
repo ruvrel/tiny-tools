@@ -1,0 +1,50 @@
+.TH NSHELD 1 "" "tiny" "User Commands"
+.SH NAME
+nsheld \- list namespaces that are alive without a process
+.SH SYNOPSIS
+.B nsheld
+.br
+.B nsheld
+.BR \-\-help | \-\-version
+.SH DESCRIPTION
+A namespace normally ends with its last process. It stays alive if something
+else holds it.
+.B nsheld
+asks the kernel for all namespaces, prints those that no thread is in, and names
+what holds each of them:
+.IP \(bu 2
+a process that has it open, with the number of the descriptor,
+.IP \(bu 2
+a bind mount, as made by
+.BR "ip netns add" ,
+.IP \(bu 2
+another namespace that belongs to it.
+.PP
+If none of these is found, it says so.
+.SH EXIT STATUS
+.TP
+.B 0
+Every namespace has a process.
+.TP
+.B 1
+At least one has none.
+.TP
+.B 2
+Wrong usage, not root, inside a container, or an old kernel.
+.SH LIMITS
+.IP \(bu 2
+Needs root and Linux 6.19 or newer, for
+.BR listns (2).
+.IP \(bu 2
+Must run in the first PID namespace. Elsewhere the kernel hides namespaces.
+.IP \(bu 2
+Other holders, such as a socket that keeps its network namespace alive or a
+descriptor on its way through a socket, are not found.
+.IP \(bu 2
+A mount is listed once for each mount namespace that has it. Services often have
+one of their own.
+.IP \(bu 2
+Tested on Linux 7.0 (x86_64 and arm64) and 7.4 (x86_64).
+.SH SEE ALSO
+.BR lsns (8),
+.BR namespaces (7)

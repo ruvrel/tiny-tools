@@ -1,0 +1,73 @@
+.TH LIKEIT 1 "" "tiny" "User Commands"
+.SH NAME
+likeit \- run a command with the surroundings of another process
+.SH SYNOPSIS
+.B likeit
+.I PID COMMAND
+.RI [ ARGUMENT ]...
+.br
+.B likeit
+.BR \-\-help | \-\-version
+.SH DESCRIPTION
+A command works in your shell but not in a service or cron job.
+.B likeit
+runs
+.I COMMAND
+with the environment, working directory, umask and resource limits of the
+running process
+.IR PID ,
+so you can try it under the same conditions.
+.PP
+Nothing of your own environment is kept.
+.I COMMAND
+is looked up in the PATH of the process.
+.B likeit
+becomes
+.IR COMMAND ,
+so its input, output and signals work as usual.
+.SH SECURITY
+The environment of a service often holds passwords and keys.
+.I COMMAND
+gets all of them.
+.SH EXIT STATUS
+.TP
+.B 125
+.B likeit
+itself failed, and
+.I COMMAND
+was not started.
+.TP
+.B 126
+.I COMMAND
+was found but could not be started.
+.TP
+.B 127
+.I COMMAND
+was not found.
+.TP
+.I other
+The status of
+.IR COMMAND .
+.SH EXAMPLE
+.EX
+$ likeit 1234 sh \-c 'command \-v node; ulimit \-n'
+.EE
+.SH LIMITS
+.IP \(bu 2
+It keeps your user, groups and capabilities, and also differs from the process
+in namespaces, cgroup, priority, blocked signals and security policy. If the
+process sees other files than you do, a note says so; see
+.BR nsenter (1).
+.IP \(bu 2
+The environment is the one that the process was started with. Later changes
+inside the process are not visible.
+.IP \(bu 2
+Reading a process of another user needs root. Without root, a limit above your
+own hard limit is an error.
+.IP \(bu 2
+The umask needs Linux 4.7 or newer.
+.SH SEE ALSO
+.BR env (1),
+.BR nsenter (1),
+.BR prlimit (1),
+.BR proc_pid_environ (5)

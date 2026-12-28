@@ -1,0 +1,66 @@
+.TH SIGWHY 1 "" "tiny" "User Commands"
+.SH NAME
+sigwhy \- say why Ctrl\-C and kill do nothing
+.SH SYNOPSIS
+.B sigwhy
+.I PID
+.br
+.B sigwhy
+.BR \-\-help | \-\-version
+.SH DESCRIPTION
+.B sigwhy
+says in one sentence what Ctrl\-C (the signal INT) and
+.BR kill (1)
+(the signal TERM) do to process
+.IR PID :
+they would end it, or they are caught, ignored, blocked or dropped. Then it
+lists the signals that are waiting, blocked, ignored and caught. It sends nothing.
+.PP
+It also reports other reasons why a signal has no effect:
+.IP \(bu 2
+a thread waits inside the kernel (state D),
+.IP \(bu 2
+the process is stopped, traced or in a frozen control group,
+.IP \(bu 2
+it has already ended and its parent has not collected it,
+.IP \(bu 2
+it is process 1 of a PID namespace, as in a container, and has no handler,
+.IP \(bu 2
+it is a thread of the kernel,
+.IP \(bu 2
+it has no terminal or is in the background of it, so Ctrl\-C does not reach it.
+.PP
+A signal counts as blocked only if all threads block it, because any other
+thread can take it.
+.SH EXIT STATUS
+.TP
+.B 0
+INT and TERM reach the program. It may still catch them and go on.
+.TP
+.B 1
+Something is in the way.
+.TP
+.B 2
+Wrong usage or no such process.
+.SH LIMITS
+.IP \(bu 2
+What a handler does with a signal cannot be seen from outside.
+.IP \(bu 2
+A program that waits for signals with
+.BR sigwait (3)
+or
+.BR signalfd (2)
+blocks them first. It is reported as blocked although it reacts to them.
+.IP \(bu 2
+A frozen control group is seen only with cgroup v2, and not from inside a
+container.
+.IP \(bu 2
+A terminal can be set so that Ctrl\-C sends no signal, as editors do. That is not
+checked.
+.IP \(bu 2
+Real-time signals are counted from 34 as RTMIN, as glibc does. In a program built
+for musl RTMIN is 35.
+.SH SEE ALSO
+.BR kill (1),
+.BR proc_pid_status (5),
+.BR signal (7)

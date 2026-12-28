@@ -1,0 +1,74 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux:
+    name: ${{ matrix.image }} ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:24.04", arch: x86_64, runner: ubuntu-24.04 }
+          - { image: "debian:stable", arch: x86_64, runner: ubuntu-24.04 }
+          - { image: "fedora:latest", arch: x86_64, runner: ubuntu-24.04 }
+          - { image: "alpine:latest", arch: x86_64, runner: ubuntu-24.04 }
+          - { image: "ubuntu:24.04", arch: arm64, runner: ubuntu-24.04-arm }
+          - { image: "alpine:latest", arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Privileged: some tests mount a tmpfs in their own mount namespace.
+      - run: >
+          docker run --rm --privileged -v "$PWD:/tiny" -w /tiny
+          "${{ matrix.image }}" sh -c "sh ci/setup.sh && sh ci/check.sh"
+  # The steps of README.md, as somebody who is not root. First with the system as it
+  # is: Ubuntu forbids such users to look into processes and to make namespaces. Then
+  # with both allowed, as on other systems.
+  user:
+    name: ordinary user ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo sh ci/user.sh source
+      - run: |
+          sudo sysctl kernel.yama.ptrace_scope=0 kernel.apparmor_restrict_unprivileged_userns=0
+          sudo -iu tester make -C tiny-tools test
+          sudo -iu tester make -C tiny-tools asan
+  # In a container nsheld cannot see all namespaces, so it needs a system of its own.
+  kernel:
+    name: kernel 7.4 in QEMU
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 cpio btrfs-progs
+      - run: make
+      - run: sudo sh ci/vm.sh build exitof sigwhy stillon nsheld
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: git ls-files '*.sh' | xargs shellcheck -x -P tests
+      - name: ASCII only
+        run: "! git grep -nP '[^\\x00-\\x7F]'"
