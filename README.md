@@ -1,5 +1,9 @@
 <p align="center"><img src="docs/banner.png" width="100%" alt="tiny: ten small Linux tools, one question each. By Ruvrel. With the size of each program on x86_64, from 6,376 to 14,024 bytes."></p>
 
+<p align="center">
+<a href="../../actions/workflows/test.yml"><img src="../../actions/workflows/test.yml/badge.svg" alt="Tests"></a>
+</p>
+
 # tiny
 
 Each tool answers one question that ps, fuser, du and strace do not answer directly.
