@@ -1,7 +1,7 @@
 # tiny: rules for working here
 
 Ten very small Linux command-line tools by Ruvrel. Each answers one question.
-PROGRESS.md says what was decided and why.
+docs/decisions.md says what was decided and why.
 
 ## Hard rules
 1. No keys, passwords, .env files or personal data. Tests use fakes such as FAKE-123.
@@ -31,7 +31,7 @@ PROGRESS.md says what was decided and why.
 ## A new tool
 Look for an existing tool with the same job or name first (web, GitHub, Debian,
 Fedora, Arch, Alpine). Then test, tool, all tests, man page, README part and
-PROGRESS.md.
+docs/decisions.md.
 
 ## A new version
 Change VERSION in the Makefile and the version in the install part of README.md in one
